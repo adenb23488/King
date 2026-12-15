@@ -8,3 +8,11 @@ workers_dev = true
 binding = "DB"
 database_name = "kingside-db"
 database_id = "c9a00238-ba33-4a9b-9a78-390f5447706f"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOM"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
