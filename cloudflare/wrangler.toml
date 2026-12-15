@@ -1,0 +1,20 @@
+name = "kingside-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ORIGIN = "https://YOUR-KINGSIDE-SITE.example"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kingside-db"
+database_id = "CREATE_WITH_WRANGLER"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
