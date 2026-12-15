@@ -8,6 +8,9 @@ This is the Cloudflare-native backend track for Kingside.
 - D1: user accounts, ratings, challenges and game records.
 - WebSockets: live board updates and chat.
 
+## Unified Cloudflare deployment
+The target layout is one Cloudflare Worker project serving the Kingside frontend as static assets and routing `/api/*` and WebSocket requests to the Worker/Durable Objects. Put the frontend entry point at `cloudflare/public/index.html`; static asset hosting is configured in `wrangler.toml`. The existing frontend has not yet been wired to this API, so accounts and multiplayer are not live until that integration and the security work below are completed.
+
 ## Setup
 1. Install Node.js 20+.
 2. From this directory run `npm install`.
