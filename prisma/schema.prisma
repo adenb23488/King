@@ -1,0 +1,26 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+model User {
+ id String @id @default(cuid())
+ username String @unique
+ email String @unique
+ passwordHash String
+ rating Int @default(1200)
+ gamesPlayed Int @default(0)
+ wins Int @default(0)
+ losses Int @default(0)
+ draws Int @default(0)
+ createdAt DateTime @default(now())
+ games Game[] @relation("WhiteGames")
+}
+model Game {
+ id String @id @default(cuid())
+ whiteId String
+ blackId String?
+ result String?
+ pgn String?
+ timeControl String
+ createdAt DateTime @default(now())
+ finishedAt DateTime?
+ white User @relation("WhiteGames",fields:[whiteId],references:[id])
+}
