@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  rating INTEGER NOT NULL DEFAULT 1200,
+  games_played INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  draws INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY,
+  white_user_id TEXT NOT NULL REFERENCES users(id),
+  black_user_id TEXT REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'waiting',
+  time_control TEXT NOT NULL DEFAULT '5+0',
+  result TEXT,
+  pgn TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS users_rating_idx ON users(rating DESC);
+CREATE INDEX IF NOT EXISTS games_created_idx ON games(created_at DESC);
