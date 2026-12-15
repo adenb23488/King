@@ -1,50 +1,62 @@
-# Kingside on Cloudflare Workers
+# Kingside on Cloudflare
 
-This is the Cloudflare-native backend track for Kingside.
+Kingside is deployed as one Cloudflare Worker with a D1 database and a Durable Object per live chess game.
 
 ## Architecture
-- Workers: HTTP API and authentication.
-- Durable Objects: one strongly-consistent WebSocket room per game.
-- D1: user accounts, ratings, challenges and game records.
-- WebSockets: live board updates and chat.
 
-## Unified Cloudflare deployment
-The target layout is one Cloudflare Worker project serving the Kingside frontend as static assets and routing `/api/*` and WebSocket requests to the Worker/Durable Objects. Put the frontend entry point at `cloudflare/public/index.html`; static asset hosting is configured in `wrangler.toml`. The existing frontend has not yet been wired to this API, so accounts and multiplayer are not live until that integration and the security work below are completed.
+- **Cloudflare Worker** — serves the Kingside frontend and authenticated HTTP API.
+- **D1 (`kingside-db`)** — accounts, ratings, challenges, game records, and PGN.
+- **Durable Objects (`GameRoom`)** — authoritative chess position, legal move validation, per-game clocks, chat, and WebSocket fan-out.
+- **WebSockets** — live board and chat updates between both players.
 
-## Setup
-1. Install Node.js 20+.
-2. From this directory run `npm install`.
-3. Create the D1 database: `npx wrangler d1 create kingside-db`.
-4. Copy the returned database ID into `wrangler.toml`.
-5. Initialize D1: `npx wrangler d1 execute kingside-db --remote --file=./schema.sql`.
-6. Set a secret: `npx wrangler secret put JWT_SECRET`.
-7. Update `APP_ORIGIN` in `wrangler.toml` to the deployed frontend origin.
-8. Test locally with `npm run dev`; deploy with `npm run deploy`.
+## Deployment
+
+The Worker is `kingside-api` at:
+
+https://kingside-api.johnsigma67cookie.workers.dev
+
+The deployed script serves the HTML embedded in `src/index.ts`. Keep that copy synchronized with `public/index.html`.
+
+The Wrangler configuration documents the D1 and Durable Object bindings. The Durable Object class was provisioned with the `v1` SQLite migration.
 
 ## API
+
 - `GET /health`
-- `POST /api/auth/register` with username, email, password
-- `POST /api/auth/login` with email, password
-- `GET /api/me` with Bearer token
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/me`
 - `GET /api/leaderboard`
-- `POST /api/challenges` with Bearer token
-- `GET /api/games/:id/ws` WebSocket endpoint with Bearer token
+- `GET /api/challenges`
+- `POST /api/challenges`
+- `POST /api/challenges/:id/join`
+- `POST /api/matchmaking`
+- `GET /api/games/:id/status`
+- `POST /api/games/:id/ticket`
+- `GET /api/games/:id/ws` (WebSocket upgrade)
 
-## Important implementation status
-This is an initial Cloudflare migration scaffold, not a production-ready multiplayer launch. The current room accepts WebSocket connections and validates legal chess moves, but it does not yet enforce player seats/turn ownership, verify that a user is one of the two challenge participants, implement matchmaking, authoritative clocks, reconnect recovery, persisted PGN/result/rating updates, or moderation/rate limits. Those are required before exposing public competitive play. The frontend also still needs to be connected to these endpoints. Keep the older root backend files as a reference until the Cloudflare version is completed and tested.
+WebSocket tickets are short-lived and issued only to one of the two players in the game. The room validates player turns and legal chess moves on the server. Game positions and clocks are maintained by the room, not trusted from the browser.
 
+## Implemented in the current multiplayer foundation
 
-## Current deployment
+- Account registration and login with salted PBKDF2-SHA-256 password hashes.
+- Private challenge creation and joining.
+- Basic public matchmaking by selected time control.
+- One SQLite-backed Durable Object per game.
+- Authenticated WebSocket connections and reconnection replacement for the same player.
+- Server-side legal move validation, including castling, en passant, and promotion.
+- Live board state broadcasts.
+- Server-authoritative blitz/rapid clocks with increments and timeout handling.
+- In-game chat with message length and basic rate limits.
+- Move/PGN persistence and win/loss/draw plus Elo rating updates when a game finishes.
+- Automatic invite-link joining for signed-in users.
 
-- Worker: `kingside-api`
-- Public address: https://kingside-api.johnsigma67cookie.workers.dev
-- D1 database: `kingside-db`
-- D1 tables: `users`, `games`
-- Frontend: `public/index.html` (served by the Worker)
-- API routes: registration, login, current profile, leaderboard, challenge creation, open challenge list, and joining a challenge.
+## Still needed before a public competitive launch
 
-The deployed Worker currently embeds the frontend HTML in its module so the site and API share one origin. The standalone `public/index.html` is kept as the editable frontend source. Keep the embedded copy synchronized when changing the frontend.
+- Full end-to-end browser testing with two separate accounts/devices.
+- Resign and draw-offer controls, repetition and insufficient-material draw detection.
+- Stronger chat moderation and abuse controls.
+- Reconnect UX, abandoned-game handling, and matchmaking cancellation.
+- Game history/profile screens, anti-cheat review, and operational monitoring.
+- Additional API rate limits and security review.
 
-### Not complete yet
-
-Challenge creation and acceptance currently reserve the two player seats in D1, but they do not yet start a live chessboard. Durable Object game rooms, authenticated WebSocket tickets, move validation/turn enforcement, persisted clocks and PGN, matchmaking, ratings updates, and chat moderation are still required before online games are production-ready. The watch page uses external Lichess live feeds.
+The implementation is a working foundation, not a claim that all production chess-site features are complete. Test with casual games before using it for rated competitive play.
